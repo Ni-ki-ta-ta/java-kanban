@@ -1,239 +1,388 @@
-# Java Kanban — менеджер задач
+# Java Kanban
 
-Приложение для управления задачами на Java: эпики и подзадачи, история просмотров, планирование по времени, сохранение в файл и HTTP API.
+Менеджер задач на Java с поддержкой эпиков и подзадач, историей просмотров, планированием по времени, сохранением данных в файл и HTTP API.
 
-Учебный проект курса «Java-разработчик» от Яндекс Практикума.
+![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white)
+![Gson](https://img.shields.io/badge/Gson-2.9.0-4285F4?logo=google&logoColor=white)
+![JUnit](https://img.shields.io/badge/JUnit-5.14.0-25A162?logo=junit5&logoColor=white)
+
+Учебный проект курса «Java-разработчик» Яндекс Практикума.
 
 ## Содержание
 
 - [О проекте](#о-проекте)
-- [Функциональность](#функциональность)
-- [Технологии](#технологии)
+- [Возможности](#возможности)
 - [Быстрый старт](#быстрый-старт)
-- [Структура проекта](#структура-проекта)
+- [Использование из кода](#использование-из-кода)
 - [Архитектура](#архитектура)
+- [Правила предметной области](#правила-предметной-области)
 - [Формат файла сохранения](#формат-файла-сохранения)
 - [HTTP API](#http-api)
 - [Тестирование](#тестирование)
+- [Известные ограничения](#известные-ограничения)
 - [Планы развития](#планы-развития)
 
 ## О проекте
 
-Менеджер задач позволяет создавать, редактировать, удалять и отслеживать выполнение задач. Поддерживается три типа:
+**Java Kanban** — приложение для управления задачами. Оно позволяет создавать, редактировать и удалять задачи, отслеживать их статусы, планировать выполнение и просматривать историю обращений.
+
+Поддерживаются три типа объектов:
 
 | Тип | Описание |
 |---|---|
-| `Task` | Обычная задача |
-| `Epic` | Большая задача, объединяющая несколько подзадач |
-| `Subtask` | Подзадача, входящая в состав эпика |
+| `Task` | Самостоятельная задача |
+| `Epic` | Большая задача, объединяющая несколько подзадач. Статус и временные параметры рассчитываются автоматически |
+| `Subtask` | Подзадача, принадлежащая одному эпику |
 
-## Функциональность
+Менеджером можно пользоваться как библиотекой из Java-кода, через консольную демонстрацию (`Main`) или по HTTP.
 
-### Управление задачами
+## Возможности
 
-- Создание, обновление и удаление задач, эпиков и подзадач.
-- Статусы: `NEW`, `IN_PROGRESS`, `DONE`.
-- Получение задач по идентификатору и списками.
-
-Статус эпика считается автоматически по статусам его подзадач:
-
-| Подзадачи | Статус эпика |
-|---|---|
-| Нет подзадач или все `NEW` | `NEW` |
-| Все `DONE` | `DONE` |
-| Во всех остальных случаях | `IN_PROGRESS` |
-
-### История просмотров
-
-- Хранится порядок просмотра задач, повторные просмотры не дублируются.
-- Реализована на двусвязном списке и `HashMap`, добавление и удаление работают за O(1).
-
-### Планирование по времени
-
-- У задачи есть время начала и продолжительность, время окончания считается автоматически.
-- Задачи, пересекающиеся по времени, не принимаются.
-- Список задач в порядке времени начала: `getPrioritizedTasks()` (задачи без времени начала в него не попадают).
-- Время эпика вычисляется по подзадачам: начало — самое раннее, окончание — самое позднее, продолжительность — сумма.
-
-### Сохранение данных
-
-- `FileBackedTaskManager` записывает задачи и историю в CSV-файл после каждого изменения.
-- `FileBackedTaskManager.loadFromFile(file)` восстанавливает задачи, связи эпиков с подзадачами, историю и счётчик идентификаторов.
-
-### HTTP API
-
-- Весь функционал менеджера доступен по HTTP, данные передаются в JSON.
-- Сервер построен на встроенном `com.sun.net.httpserver.HttpServer`.
-- `Duration` и `LocalDateTime` сериализуются через собственные адаптеры Gson.
-
-## Технологии
-
-| Технология | Назначение |
-|---|---|
-| Java 21 | Язык разработки |
-| Gson 2.9.0 | Работа с JSON |
-| JUnit 5.14.0 | Тестирование |
-| `HttpServer` (JDK) | HTTP-сервер |
-| Git / GitHub | Контроль версий, проверка pull request'ов через GitHub Actions |
+- **Управление задачами:** создание, обновление, получение по идентификатору и списком, удаление одной или всех задач.
+- **Автоматический статус эпика:** рассчитывается на основании статусов его подзадач.
+- **История просмотров:** двусвязный список и `HashMap` обеспечивают добавление и удаление элементов за O(1). Повторные просмотры не создают дубликатов.
+- **Планирование по времени:** задачи имеют время начала и продолжительность. Пересекающиеся задачи не принимаются.
+- **Приоритизация:** задачи и подзадачи сортируются по времени начала.
+- **Сохранение в CSV:** `FileBackedTaskManager` сохраняет состояние после изменений и восстанавливает его из файла.
+- **HTTP API:** встроенный `com.sun.net.httpserver.HttpServer` и обмен данными в JSON.
+- **Тестирование:** JUnit 5 для моделей, менеджеров, истории и HTTP-сервера.
 
 ## Быстрый старт
 
-**Требуется:** JDK 21.
+### Требования
 
-Система сборки (Maven/Gradle) в проекте не используется, а `*.jar` не хранятся в репозитории, поэтому библиотеки нужно подложить вручную.
+- JDK 21.
+- Gson 2.9.0 — для работы приложения.
+- JUnit 5.14.0 — для запуска тестов.
 
-1. Клонируйте репозиторий:
+Maven и Gradle не используются. Библиотеки необходимо разместить в каталоге `lib/` самостоятельно. JAR-файлы не хранятся в репозитории.
 
-   ```bash
-   git clone https://github.com/Ni-ki-ta-ta/java-kanban.git
-   cd java-kanban
-   ```
-
-2. Создайте папку `lib` в корне проекта и положите в неё:
-    - `gson-2.9.0.jar`;
-    - для тестов — jar-файлы JUnit 5.14.0 (список указан в `java-kanban.iml`).
-
-3. Откройте проект в IntelliJ IDEA и запустите нужный класс:
-    - `ru.practicum.http.HttpTaskServer` — HTTP-сервер на порту `8080`;
-    - `ru.practicum.Main` — консольная демонстрация работы менеджера.
-
-То же из командной строки.
-
-Windows (PowerShell):
-
-```powershell
-javac -encoding UTF-8 -cp lib/gson-2.9.0.jar -d out/production (Get-ChildItem -Path src -Recurse -Filter *.java).FullName
-java -cp "out/production;lib/gson-2.9.0.jar" ru.practicum.http.HttpTaskServer
-```
-
-Linux / macOS:
+### 1. Клонирование
 
 ```bash
-javac -encoding UTF-8 -cp lib/gson-2.9.0.jar -d out/production $(find src -name "*.java")
-java -cp out/production:lib/gson-2.9.0.jar ru.practicum.http.HttpTaskServer
+git clone https://github.com/Ni-ki-ta-ta/java-kanban.git
+cd java-kanban
 ```
 
-> HTTP-сервер по умолчанию работает на `InMemoryTaskManager`: данные хранятся в памяти и после остановки сервера не сохраняются.
+### 2. Подключение Gson
 
-## Структура проекта
+**Linux / macOS:**
+
+```bash
+mkdir -p lib
+curl -L -o lib/gson-2.9.0.jar \
+  https://repo1.maven.org/maven2/com/google/code/gson/gson/2.9.0/gson-2.9.0.jar
+```
+
+**Windows (PowerShell):**
+
+```powershell
+mkdir lib
+Invoke-WebRequest -OutFile lib/gson-2.9.0.jar `
+  https://repo1.maven.org/maven2/com/google/code/gson/gson/2.9.0/gson-2.9.0.jar
+```
+
+### 3. Компиляция
+
+**Linux / macOS:**
+
+```bash
+mkdir -p out/production
+javac -encoding UTF-8 -cp lib/gson-2.9.0.jar \
+  -d out/production $(find src -name "*.java")
+```
+
+**Windows (PowerShell):**
+
+```powershell
+mkdir out/production
+javac -encoding UTF-8 -cp lib/gson-2.9.0.jar `
+  -d out/production (Get-ChildItem -Path src -Recurse -Filter *.java).FullName
+```
+
+### 4. Запуск
+
+В проекте доступны две точки входа:
+
+| Компонент | Класс |
+|---|---|
+| HTTP-сервер на порту `8080` | `ru.practicum.http.HttpTaskServer` |
+| Консольная демонстрация | `ru.practicum.Main` |
+
+**Linux / macOS — HTTP-сервер:**
+
+```bash
+java -Dfile.encoding=UTF-8 \
+  -cp "out/production:lib/gson-2.9.0.jar" \
+  ru.practicum.http.HttpTaskServer
+```
+
+**Windows — HTTP-сервер:**
+
+```powershell
+java -Dfile.encoding=UTF-8 `
+  -cp "out/production;lib/gson-2.9.0.jar" `
+  ru.practicum.http.HttpTaskServer
+```
+
+Для запуска консольной демонстрации замените `ru.practicum.http.HttpTaskServer` на `ru.practicum.Main`.
+
+Демонстрация создаёт файл `tasks.csv` в текущей рабочей директории.
+
+Проект также можно открыть в IntelliJ IDEA: необходимо подключить Gson к модулю и настроить JUnit для тестов.
+
+> HTTP-сервер по умолчанию использует `InMemoryTaskManager`. После остановки сервера данные теряются.
+
+## Использование из кода
+
+Создание эпика и подзадачи:
+
+```java
+TaskManager manager = Managers.getDefault();
+
+Epic epic = manager.createEpic(
+    new Epic("Переезд", "Организовать переезд")
+);
+
+Subtask boxes = new Subtask(
+    "Собрать коробки",
+    "Книги и посуда",
+    epic.getId()
+);
+
+boxes.setDuration(Duration.ofMinutes(60));
+boxes.setStartTime(LocalDateTime.of(2026, 11, 4, 12, 0));
+
+manager.createSubtask(boxes);
+
+manager.getEpicById(epic.getId()); // Просмотр попадёт в историю
+manager.getPrioritizedTasks();     // Список по времени начала
+```
+
+Для сохранения состояния в файл и восстановления после перезапуска используется `FileBackedTaskManager`:
+
+```java
+File file = new File("tasks.csv");
+
+TaskManager manager = new FileBackedTaskManager(file);
+
+// Изменения автоматически записываются в файл
+
+TaskManager restored = FileBackedTaskManager.loadFromFile(file);
+```
+
+При пересечении по времени методы `createTask`, `updateTask`, `createSubtask` и `updateSubtask` выбрасывают `IllegalArgumentException`.
+
+## Архитектура
+
+Приложение разделено на три основных слоя:
+
+- **model** — модели задач, типы и статусы.
+- **manager** — бизнес-логика: управление задачами, проверка пересечений, история просмотров и сохранение.
+- **http** — обработчики HTTP-запросов и сериализация JSON.
+
+### Основные компоненты
+
+```mermaid
+classDiagram
+    class TaskManager {
+        <<interface>>
+    }
+    class HistoryManager {
+        <<interface>>
+    }
+    class InMemoryTaskManager
+    class FileBackedTaskManager
+    class InMemoryHistoryManager
+    class Managers
+    class Task
+    class Epic
+    class Subtask
+
+    TaskManager <|.. InMemoryTaskManager
+    InMemoryTaskManager <|-- FileBackedTaskManager
+    HistoryManager <|.. InMemoryHistoryManager
+    InMemoryTaskManager --> HistoryManager
+    Managers ..> TaskManager : создаёт
+    Managers ..> HistoryManager : создаёт
+    Task <|-- Epic
+    Task <|-- Subtask
+    Epic "1" o-- "*" Subtask : subtaskIds
+```
+
+- `TaskManager` определяет операции над задачами.
+- `InMemoryTaskManager` хранит данные в памяти.
+- `FileBackedTaskManager` наследует `InMemoryTaskManager` и сохраняет состояние в файл после изменений.
+- `Managers` выступает фабрикой для создания менеджеров.
+- `HistoryManager` выделяет работу с историей просмотров в отдельный интерфейс.
+
+### HTTP-слой
+
+```mermaid
+flowchart LR
+    C["Клиент"] --> S["HttpTaskServer<br/>Порт 8080"]
+    S --> T["/tasks<br/>TasksHandler"]
+    S --> E["/epics<br/>EpicsHandler"]
+    S --> ST["/subtasks<br/>SubtasksHandler"]
+    S --> H["/history<br/>HistoryHandler"]
+    S --> P["/prioritized<br/>PrioritizedHandler"]
+    T & E & ST & H & P --> M["TaskManager"]
+```
+
+Обработчики наследуют `BaseHttpHandler`, который содержит общие методы отправки ответов и HTTP-коды.
+
+Для JSON используется Gson. Типы `Duration` и `LocalDateTime` обрабатываются с помощью адаптеров `DurationAdapter` и `LocalDateTimeAdapter`.
+
+### Структура проекта
 
 ```text
 java-kanban/
-├── .github/workflows/
-│   └── api-tests.yml
+├── .github/
+│   └── workflows/
+│       └── api-tests.yml              # GitHub Actions
 ├── src/ru/practicum/
+│   ├── Main.java                      # Консольная демонстрация
 │   ├── http/
 │   │   ├── adapters/
 │   │   │   ├── DurationAdapter.java
 │   │   │   └── LocalDateTimeAdapter.java
 │   │   ├── BaseHttpHandler.java
-│   │   ├── EpicsHandler.java
-│   │   ├── HistoryHandler.java
 │   │   ├── HttpTaskServer.java
-│   │   ├── PrioritizedHandler.java
+│   │   ├── TasksHandler.java
+│   │   ├── EpicsHandler.java
 │   │   ├── SubtasksHandler.java
-│   │   └── TasksHandler.java
+│   │   ├── HistoryHandler.java
+│   │   └── PrioritizedHandler.java
 │   ├── manager/
+│   │   ├── TaskManager.java
+│   │   ├── InMemoryTaskManager.java
 │   │   ├── FileBackedTaskManager.java
 │   │   ├── HistoryManager.java
 │   │   ├── InMemoryHistoryManager.java
-│   │   ├── InMemoryTaskManager.java
-│   │   ├── ManagerSaveException.java
 │   │   ├── Managers.java
-│   │   └── TaskManager.java
-│   ├── model/
-│   │   ├── Epic.java
-│   │   ├── Subtask.java
-│   │   ├── Task.java
-│   │   ├── TaskStatus.java
-│   │   └── TaskType.java
-│   └── Main.java
-└── test/ru/practicum/
-    ├── http/
-    ├── manager/
-    └── model/
+│   │   └── ManagerSaveException.java
+│   └── model/
+│       ├── Task.java
+│       ├── Epic.java
+│       ├── Subtask.java
+│       ├── TaskStatus.java
+│       └── TaskType.java
+└── test/ru/practicum/                 # Модульные и HTTP-тесты
 ```
 
-## Архитектура
+## Правила предметной области
 
-Приложение состоит из трёх слоёв:
+### Статус эпика
 
-- **model** — задачи, типы и статусы.
-- **manager** — бизнес-логика: управление задачами, проверка пересечений, история, сохранение в файл.
-- **http** — обработчики запросов и сериализация JSON.
+Статус эпика рассчитывается автоматически на основании статусов его подзадач.
 
-Интерфейс `TaskManager` описывает все операции над задачами. Его реализации:
+| Состояние подзадач | Статус эпика |
+|---|---|
+| Подзадач нет или все имеют статус `NEW` | `NEW` |
+| Все подзадачи имеют статус `DONE` | `DONE` |
+| Во всех остальных случаях | `IN_PROGRESS` |
 
-- `InMemoryTaskManager` — хранение в памяти;
-- `FileBackedTaskManager` — наследник `InMemoryTaskManager`, который дополнительно сохраняет состояние в файл.
+### Время и пересечения
 
-Экземпляры создаёт фабрика `Managers`. История просмотров вынесена в отдельный интерфейс `HistoryManager`.
+- Время окончания задачи рассчитывается как время начала плюс продолжительность.
+- Начало эпика определяется самым ранним началом его подзадач.
+- Окончание эпика определяется самым поздним окончанием подзадач.
+- Продолжительность эпика равна сумме продолжительностей его подзадач.
+- Задачи пересекаются, если временные интервалы имеют общую часть.
+- Если одна задача заканчивается ровно в момент начала другой, пересечения нет.
+- Задачи без времени начала не участвуют в проверке пересечений.
+- `getPrioritizedTasks()` возвращает задачи и подзадачи с указанным временем начала. Эпики в список не входят.
+
+### История просмотров
+
+- Порядок элементов соответствует времени последнего просмотра.
+- Повторный просмотр переносит задачу в конец истории.
+- Размер истории не ограничен.
+- При удалении задачи она удаляется и из истории.
+- При удалении эпика удаляются также его подзадачи и соответствующие записи истории.
 
 ## Формат файла сохранения
 
-Первая строка — заголовок, затем задачи, пустая строка и в последней строке идентификаторы задач из истории просмотров:
+`FileBackedTaskManager` использует CSV-файл.
+
+Первая строка содержит заголовок. Далее записываются задачи, эпики и подзадачи. После пустой строки сохраняются идентификаторы элементов истории просмотров.
+
+Пример формата:
 
 ```csv
 id,type,name,status,description,duration,startTime,epic
-1,TASK,Купить молоко,NEW,В магазине у дома,30,2026-11-04T10:00,
 2,EPIC,Переезд,NEW,Организовать переезд,60,2026-11-04T12:00,
+1,TASK,Купить молоко,NEW,В магазине у дома,30,2026-11-04T10:00,
 3,SUBTASK,Собрать коробки,NEW,Книги и посуда,60,2026-11-04T12:00,2
 
 1,2,3
 ```
 
-`duration` указывается в минутах, `startTime` — в формате ISO-8601. Для подзадачи в последнем столбце хранится `id` эпика.
-
-> Ограничение: запятые и переводы строк в названии и описании задачи не поддерживаются.
+- `duration` хранится в минутах.
+- `startTime` использует формат ISO-8601.
+- Для подзадачи в последнем столбце хранится идентификатор эпика.
+- При загрузке восстанавливаются задачи, связи эпиков с подзадачами, история и счётчик идентификаторов.
 
 ## HTTP API
 
-Сервер запускается на порту `8080`.
+HTTP-сервер по умолчанию слушает порт `8080`. Данные передаются в формате JSON.
+
+### Эндпоинты
 
 | Метод | Endpoint | Описание |
 |---|---|---|
-| GET | `/tasks` | Все задачи |
-| GET | `/tasks/{id}` | Задача по ID |
+| GET | `/tasks` | Получить все задачи |
+| GET | `/tasks/{id}` | Получить задачу по идентификатору |
 | POST | `/tasks` | Создать или обновить задачу |
 | DELETE | `/tasks/{id}` | Удалить задачу |
-| GET | `/epics` | Все эпики |
-| GET | `/epics/{id}` | Эпик по ID |
-| GET | `/epics/{id}/subtasks` | Подзадачи эпика |
+| GET | `/epics` | Получить все эпики |
+| GET | `/epics/{id}` | Получить эпик |
+| GET | `/epics/{id}/subtasks` | Получить подзадачи эпика |
 | POST | `/epics` | Создать или обновить эпик |
-| DELETE | `/epics/{id}` | Удалить эпик |
-| GET | `/subtasks` | Все подзадачи |
-| GET | `/subtasks/{id}` | Подзадача по ID |
+| DELETE | `/epics/{id}` | Удалить эпик вместе с подзадачами |
+| GET | `/subtasks` | Получить все подзадачи |
+| GET | `/subtasks/{id}` | Получить подзадачу |
 | POST | `/subtasks` | Создать или обновить подзадачу |
 | DELETE | `/subtasks/{id}` | Удалить подзадачу |
-| GET | `/history` | История просмотров |
-| GET | `/prioritized` | Задачи в порядке времени начала |
+| GET | `/history` | Получить историю просмотров |
+| GET | `/prioritized` | Получить задачи в порядке времени начала |
 
-`POST` создаёт объект, если `id` в теле равен `0` или не указан, и обновляет существующий, если `id` передан.
+### Создание и обновление
+
+`POST` создаёт объект, если `id` равен `0`, и пытается обновить существующий объект, если передан ненулевой `id`.
+
+Тип объекта (`type`) устанавливается сервером самостоятельно.
+
+При обновлении эпика изменяются только название и описание. Его статус и временные параметры рассчитываются по подзадачам.
 
 ### Коды ответов
 
-| Код | Когда возвращается |
+| Код | Значение |
 |---|---|
-| `200` | Успешные `GET` и `DELETE` |
-| `201` | Успешный `POST` |
-| `404` | Объект не найден |
-| `405` | Метод не поддерживается |
-| `406` | Задача пересекается по времени с существующими |
-| `500` | Внутренняя ошибка сервера |
+| `200` | Успешный GET или DELETE |
+| `201` | POST обработан |
+| `404` | Запрашиваемый объект не найден |
+| `405` | HTTP-метод не поддерживается |
+| `406` | Ошибка, перехваченная как `IllegalArgumentException`; в частности, конфликт времени |
+| `500` | Другая ошибка обработки запроса |
+
+**Особенность текущей реализации:** код `406` используется не только для пересечений по времени. Например, некорректный числовой идентификатор также может привести к этому ответу. Некоторые операции с несуществующими идентификаторами не возвращают `404`: поведение зависит от конкретного метода менеджера.
 
 ### Формат данных
 
 | Поле | Тип | Описание |
 |---|---|---|
-| `id` | число | Идентификатор (при создании не указывается) |
+| `id` | число | Идентификатор. При создании равен `0` или не указывается |
 | `name` | строка | Название |
 | `description` | строка | Описание |
 | `status` | строка | `NEW`, `IN_PROGRESS` или `DONE` |
 | `duration` | число | Продолжительность в минутах |
-| `startTime` | строка | Время начала, ISO-8601: `2026-11-04T10:00:00` |
-| `epicId` | число | Только для подзадач: `id` эпика |
+| `startTime` | строка | Время начала в формате ISO-8601 |
+| `epicId` | число | Идентификатор эпика для подзадачи |
 
-### Пример
+В ответе эпик дополнительно содержит `subtaskIds` и `endTime`.
+
+### Примеры запросов
 
 Создание задачи:
 
@@ -249,28 +398,113 @@ curl -X POST http://localhost:8080/tasks \
   }'
 ```
 
-Получение списка задач по времени начала:
+Создание эпика:
+
+```bash
+curl -X POST http://localhost:8080/epics \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Переезд",
+    "description": "Организовать переезд"
+  }'
+```
+
+Создание подзадачи:
+
+```bash
+curl -X POST http://localhost:8080/subtasks \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Собрать коробки",
+    "description": "Книги и посуда",
+    "status": "NEW",
+    "duration": 60,
+    "startTime": "2026-11-04T12:00:00",
+    "epicId": 2
+  }'
+```
+
+Получение приоритизированного списка и истории:
 
 ```bash
 curl http://localhost:8080/prioritized
+curl http://localhost:8080/history
 ```
 
 ## Тестирование
 
-Тесты написаны на JUnit 5 и лежат в папке `test`. Запускаются из IntelliJ IDEA: ПКМ по папке `test` → **Run 'All Tests'**. Они покрывают:
+Тесты находятся в каталоге `test/` и написаны на JUnit Jupiter 5.14.0.
 
-- создание, обновление и удаление задач, эпиков и подзадач;
-- расчёт статуса и времени эпика;
-- проверку пересечений по времени и сортировку по приоритету;
-- сохранение и восстановление из файла;
-- менеджер истории просмотров;
-- HTTP API.
+| Тестовый класс | Что проверяет |
+|---|---|
+| `TaskManagerTest<T>` | Общие сценарии для реализаций `TaskManager`: создание, поиск, статусы эпиков, приоритизация и пересечения |
+| `InMemoryTaskManagerTest` | Операции с задачами, равенство по `id`, связи эпиков и подзадач, историю |
+| `FileBackedTaskManagerTest` | Сохранение и загрузку, восстановление связей, времени, истории и счётчика идентификаторов |
+| `InMemoryHistoryManagerTest` | Порядок истории, отсутствие дубликатов, перенос в конец и удаление |
+| `HttpTaskServerTest` | HTTP-операции с задачами, эпиками и подзадачами, историю, приоритеты и удаление |
+| `TaskTest` | Равенство моделей, сохранение полей и типы задач |
 
-Проверка pull request'ов выполняется автоматически через GitHub Actions (`.github/workflows/api-tests.yml`).
+### Запуск из IntelliJ IDEA
+
+1. Подключите библиотеки JUnit к модулю.
+2. Убедитесь, что каталог `test` отмечен как Test Sources Root.
+3. Запустите тесты через **Run All Tests**.
+
+### Запуск из командной строки
+
+Для упрощённого запуска можно использовать JUnit Platform Console Standalone версии `1.14.0`.
+
+Скачайте файл `junit-platform-console-standalone-1.14.0.jar` в каталог `lib/`:
+
+[JUnit Platform Console Standalone 1.14.0 — Maven Central](https://repo1.maven.org/maven2/org/junit/platform/junit-platform-console-standalone/1.14.0/)
+
+**Linux / macOS:**
+
+```bash
+mkdir -p out/test
+
+javac -encoding UTF-8 \
+  -cp "out/production:lib/*" \
+  -d out/test $(find test -name "*.java")
+
+java -jar lib/junit-platform-console-standalone-1.14.0.jar execute \
+  --class-path "out/production:out/test:lib/gson-2.9.0.jar" \
+  --scan-class-path
+```
+
+**Windows (PowerShell):**
+
+```powershell
+mkdir out/test
+
+javac -encoding UTF-8 `
+  -cp "out/production;lib/*" `
+  -d out/test (Get-ChildItem -Path test -Recurse -Filter *.java).FullName
+
+java -jar lib/junit-platform-console-standalone-1.14.0.jar execute `
+  --class-path "out/production;out/test;lib/gson-2.9.0.jar" `
+  --scan-class-path
+```
+
+> `HttpTaskServerTest` запускает HTTP-сервер на порту `8080`. Перед тестированием остановите вручную запущенный экземпляр `HttpTaskServer`.
+
+Проверка pull request выполняется автоматически через GitHub Actions (`.github/workflows/api-tests.yml`).
+
+## Известные ограничения
+
+- В CSV не поддерживаются запятые и переводы строк в названиях и описаниях задач.
+- HTTP-сервер использует `InMemoryTaskManager`, поэтому данные не сохраняются после перезапуска.
+- Порт `8080` задан непосредственно в коде.
+- Некорректный числовой идентификатор в URL может приводить к ответу `406`, поскольку `NumberFormatException` обрабатывается как `IllegalArgumentException`.
+- При обновлении объекта с несуществующим идентификатором сервер может вернуть `201`, даже если объект фактически не был сохранён.
+- Удаление несуществующего объекта может завершиться ответом `200`.
+- Некорректный JSON или другие необработанные ошибки могут приводить к ответу `500`.
+- При передаче явного `null` для некоторых полей адаптеры подставляют значения: `startTime` может заменяться текущим временем, а `duration` — нулём.
 
 ## Планы развития
 
-- Перейти на Maven или Gradle, чтобы не подкладывать библиотеки вручную.
-- Валидация запросов: код `400` для некорректного JSON и идентификаторов.
-- Экранирование спецсимволов в CSV.
-- Возможность запускать HTTP-сервер поверх `FileBackedTaskManager`.
+- [ ] Перейти на Maven или Gradle для управления зависимостями и сборкой.
+- [ ] Добавить полноценную валидацию HTTP-запросов и корректную обработку ошибок.
+- [ ] Добавить экранирование спецсимволов в CSV.
+- [ ] Поддержать запуск HTTP-сервера с `FileBackedTaskManager`.
+- [ ] Добавить настройку порта сервера.
